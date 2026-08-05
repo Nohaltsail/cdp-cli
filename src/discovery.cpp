@@ -1,5 +1,5 @@
-// http_client.cpp — minimal blocking HTTP/1.0 GET for localhost CDP discovery.
-#include "http_client.hpp"
+// discovery.cpp — minimal blocking HTTP/1.1 GET for localhost CDP discovery.
+#include "discovery.hpp"
 
 #include <nlohmann/json.hpp>
 #include <cstddef>

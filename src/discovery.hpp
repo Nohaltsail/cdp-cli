@@ -1,4 +1,5 @@
-// http_client.hpp — minimal HTTP/1.0 GET client for CDP discovery endpoints.
+// discovery.hpp — CDP HTTP discovery: /json/version and /json/list,
+//   plus a minimal HTTP/1.1 GET client for localhost.
 // Only meant for localhost plain HTTP. For real-world HTTP use a real library.
 #pragma once
 

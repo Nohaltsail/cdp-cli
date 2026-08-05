@@ -362,6 +362,20 @@ void write_file(const std::filesystem::path& path, const std::string& content) {
     if (!out) throw PlatformError("write failed: " + path.string());
 }
 
+void write_binary_file(const std::filesystem::path& path,
+                       const unsigned char* data, size_t size) {
+    if (path.has_parent_path()) {
+        std::error_code ec;
+        std::filesystem::create_directories(path.parent_path(), ec);
+    }
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    if (!out) throw PlatformError("cannot open file for writing: " + path.string());
+    if (size > 0) {
+        out.write(reinterpret_cast<const char*>(data), static_cast<std::streamsize>(size));
+    }
+    if (!out) throw PlatformError("write failed: " + path.string());
+}
+
 // ---------------------------------------------------------------------------
 // base64_decode
 // ---------------------------------------------------------------------------

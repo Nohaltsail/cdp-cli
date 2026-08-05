@@ -280,18 +280,4 @@ void OutputFormatter::print_raw_bytes(const unsigned char* data, size_t size) co
     }
 }
 
-void write_binary_file(const std::string& path, const unsigned char* data, size_t size) {
-    std::filesystem::path p(path);
-    if (p.has_parent_path()) {
-        std::error_code ec;
-        std::filesystem::create_directories(p.parent_path(), ec);
-    }
-    std::ofstream out(p, std::ios::binary | std::ios::trunc);
-    if (!out) throw PlatformError("cannot open file for writing: " + path);
-    if (size > 0) {
-        out.write(reinterpret_cast<const char*>(data), static_cast<std::streamsize>(size));
-    }
-    if (!out) throw PlatformError("write failed: " + path);
-}
-
 } // namespace cdpcli

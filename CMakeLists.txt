@@ -93,7 +93,7 @@ FetchContent_MakeAvailable(cli11)
 add_executable(cdp-cli
     src/main.cpp
     src/platform.cpp
-    src/http_client.cpp
+    src/discovery.cpp
     src/cdp_client.cpp
     src/browser_launcher.cpp
     src/output.cpp

@@ -3,7 +3,7 @@
 
 #include "browser_launcher.hpp"
 #include "cdp_client.hpp"
-#include "http_client.hpp"
+#include "discovery.hpp"
 #include "output.hpp"
 
 #include <nlohmann/json.hpp>

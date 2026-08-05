@@ -1,7 +1,7 @@
 // browser_launcher.cpp — find + spawn a Chrome/Edge with CDP enabled
 #include "browser_launcher.hpp"
 
-#include "http_client.hpp"
+#include "discovery.hpp"
 
 #include <nlohmann/json.hpp>
 #include <chrono>

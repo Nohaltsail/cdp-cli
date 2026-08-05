@@ -58,6 +58,11 @@ std::string read_file(const std::filesystem::path& path);
 // Write the entire content of a file (overwrite). Throws on failure.
 void write_file(const std::filesystem::path& path, const std::string& content);
 
+// Write raw bytes to a file (binary mode). Creates parent directories.
+// Throws PlatformError on failure.
+void write_binary_file(const std::filesystem::path& path,
+                       const unsigned char* data, size_t size);
+
 // Decode a base64 string into raw bytes. Throws on invalid input.
 std::vector<unsigned char> base64_decode(const std::string& s);
 

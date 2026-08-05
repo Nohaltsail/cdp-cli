@@ -1,6 +1,8 @@
 // commands.cpp — high-level command implementations
 #include "commands.hpp"
 
+#include "discovery.hpp"
+
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -300,7 +302,7 @@ int cmd_screenshot(const Context& ctx,
         }
         auto bytes = base64_decode(data_b64);
         if (!out_path.empty()) {
-            write_binary_file(out_path, bytes.data(), bytes.size());
+            write_binary_file(std::filesystem::path(out_path), bytes.data(), bytes.size());
             if (ctx.verbose) {
                 std::cerr << "[cdp-cli] wrote " << bytes.size()
                           << " bytes to " << out_path << "\n";
@@ -338,7 +340,7 @@ int cmd_pdf(const Context& ctx,
         }
         auto bytes = base64_decode(data_b64);
         if (!out_path.empty()) {
-            write_binary_file(out_path, bytes.data(), bytes.size());
+            write_binary_file(std::filesystem::path(out_path), bytes.data(), bytes.size());
             if (ctx.verbose) {
                 std::cerr << "[cdp-cli] wrote " << bytes.size()
                           << " bytes to " << out_path << "\n";

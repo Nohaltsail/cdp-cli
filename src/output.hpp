@@ -41,7 +41,4 @@ private:
 // Format::Table if the string is not recognized. Sets *ok to false on miss.
 Format parse_format(const std::string& s, bool* ok = nullptr);
 
-// Write binary to a file path. Creates parent directories.
-void write_binary_file(const std::string& path, const unsigned char* data, size_t size);
-
 } // namespace cdpcli
