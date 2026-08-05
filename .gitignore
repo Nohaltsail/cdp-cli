@@ -1,0 +1,26 @@
+# Build artifacts
+build/
+build-*/
+out/
+bin/
+lib/
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+*.cmake.user
+
+# Compiler/IDE
+*.o
+*.obj
+*.exe
+*.pdb
+*.ilk
+.vscode/
+.idea/
+.cache/
+compile_commands.json
+
+# FetchContent cache (when using populated source dirs)
+_deps/
