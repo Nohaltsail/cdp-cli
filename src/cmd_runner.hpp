@@ -31,7 +31,7 @@ namespace cdpcli {
 struct TableSpec {
     std::vector<std::string> headers;
     std::vector<std::function<std::string(const nlohmann::json&)>> extractors;
-    std::string array_field;
+    std::string array_field = {};
 };
 
 // Run a command implementation. Calls fn() to produce the CDP result, then:
