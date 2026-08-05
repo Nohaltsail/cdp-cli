@@ -24,3 +24,10 @@ compile_commands.json
 
 # FetchContent cache (when using populated source dirs)
 _deps/
+
+# JVM crash logs (MCP/agent runtime)
+hs_err_pid*.log
+replay_pid*.log
+
+# Stray Windows reserved-name files
+nul

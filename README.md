@@ -257,24 +257,120 @@ result:
 
 ```
 cdp-cli/
-├── CMakeLists.txt          # build + FetchContent + IXWebSocket patch
+├── CMakeLists.txt              # build + FetchContent + IXWebSocket patch
 ├── README.md
 ├── .gitignore
 └── src/
-    ├── main.cpp            # CLI11 entry point + subcommand dispatch
-    ├── platform.hpp        # cross-platform process spawn + path lookup
-    ├── platform.cpp        # CreateProcessW / fork+execvp, find_browser
-    ├── http_client.hpp     # HTTP /json/version and /json/list
-    ├── http_client.cpp     # minimal HTTP/1.1 GET for localhost
-    ├── cdp_client.hpp      # WebSocket JSON-RPC client (sync API)
-    ├── cdp_client.cpp      # IXWebSocket-backed implementation
-    ├── browser_launcher.hpp
-    ├── browser_launcher.cpp
-    ├── output.hpp          # OutputFormatter: table/json/yaml
-    ├── output.cpp
-    └── commands.hpp        # High-level command implementations
-    └── commands.cpp
+    ├── main.cpp                # CLI11 entry point: options + domain registration
+    ├── context.hpp             # Context, ExitCode, CommandResult, Format
+    ├── errors.hpp              # CdpError, PlatformError
+    ├── platform.{hpp,cpp}      # process spawn + find_browser
+    ├── discovery.{hpp,cpp}     # HTTP /json/version and /json/list
+    ├── cdp_client.{hpp,cpp}    # WebSocket JSON-RPC client (sync API)
+    ├── browser_launcher.{hpp,cpp}
+    ├── session.{hpp,cpp}       # connect_to_page / connect_to_browser
+    ├── cmd_runner.{hpp,cpp}    # run_cmd() + TableSpec (eliminates boilerplate)
+    ├── output.{hpp,cpp}        # print / print_table / parse_format
+    ├── domains/
+    │   ├── base.hpp            # BaseDomain (auto-prepends "Domain." prefix)
+    │   ├── browser.{hpp,cpp}   # Browser.getVersion
+    │   ├── target.{hpp,cpp}    # Target.* + /json/list (tabs subcommands)
+    │   ├── page.{hpp,cpp}      # Page.navigate/reload/screenshot/pdf
+    │   ├── runtime.{hpp,cpp}   # Runtime.evaluate
+    │   ├── network.{hpp,cpp}   # Network cookies get/set/clear
+    │   └── dom.{hpp,cpp}       # DOM.getDocument + click composite
+    └── cli/
+        ├── passthrough.{hpp,cpp}  # send (raw CDP) + wait (event subscribe)
+        └── lifecycle.{hpp,cpp}    # launch (spawn browser) + shutdown
 ```
+
+## Adding a new CDP domain
+
+The codebase is structured so that adding a new CDP domain (e.g.
+`Emulation`, `Performance`, `Storage`) costs **3 files + 1 line** in
+`main.cpp`.
+
+### 1. Create `src/domains/<name>.{hpp,cpp}`
+
+Subclass `BaseDomain`, set the domain name in the constructor, and write
+one method per CDP method you want to expose. `BaseDomain::send()`
+automatically prepends the domain prefix, so you never type it twice:
+
+```cpp
+// src/domains/emulation.hpp
+#pragma once
+#include "base.hpp"
+#include "../context.hpp"
+#include <CLI/CLI.hpp>
+#include <memory>
+
+namespace cdpcli::domains {
+
+class EmulationDomain : public BaseDomain {
+public:
+    explicit EmulationDomain(CdpClient& client)
+        : BaseDomain(client, "Emulation") {}
+    nlohmann::json set_device_metrics(int width, int height);
+};
+
+void register_emulation_commands(CLI::App& app,
+    std::shared_ptr<Context> ctx,
+    std::shared_ptr<CommandResult> result);
+
+} // namespace cdpcli::domains
+```
+
+```cpp
+// src/domains/emulation.cpp
+#include "emulation.hpp"
+#include "../cmd_runner.hpp"
+#include "../session.hpp"
+
+namespace cdpcli::domains {
+
+nlohmann::json EmulationDomain::set_device_metrics(int w, int h) {
+    return send("setDeviceMetricsOverride", {
+        {"width", w}, {"height", h},
+        {"deviceScaleFactor", 1.0}, {"mobile", false}
+    });
+}
+
+void register_emulation_commands(CLI::App& app,
+    std::shared_ptr<Context> ctx,
+    std::shared_ptr<CommandResult> result) {
+    auto width = std::make_shared<int>(390);
+    auto height = std::make_shared<int>(844);
+    auto* sub = app.add_subcommand("emulate", "Set device metrics");
+    sub->add_option("--width", *width)->capture_default_str();
+    sub->add_option("--height", *height)->capture_default_str();
+    sub->callback([ctx, result, width, height]() {
+        result->code = run_cmd(*ctx, "Emulation.setDeviceMetricsOverride", [&]() {
+            auto client = connect_to_page(*ctx);
+            EmulationDomain d(*client);
+            return d.set_device_metrics(*width, *height);
+        });
+        result->ran = true;
+    });
+}
+
+} // namespace cdpcli::domains
+```
+
+### 2. Add to `CMakeLists.txt`
+
+```cmake
+    src/domains/emulation.cpp
+```
+
+### 3. Register in `main.cpp`
+
+```cpp
+cdpcli::domains::register_emulation_commands(app, ctx, result);
+```
+
+Done. The new `emulate` subcommand appears in `--help`, follows the same
+`-f json|yaml|table` output format, and uses the same error handling
+(try/catch → `ExitCode`) as all other commands — no boilerplate required.
 
 ## Troubleshooting
 
