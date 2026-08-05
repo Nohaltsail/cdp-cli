@@ -5,6 +5,7 @@
 // still use the legacy inline dispatch below. Each subsequent migration task
 // converts one more command group to the registration pattern and removes
 // its legacy dispatch block.
+#include "cli/lifecycle.hpp"
 #include "cli/passthrough.hpp"
 #include "commands.hpp"
 #include "context.hpp"
@@ -96,25 +97,7 @@ int main(int argc, char** argv) {
     cdpcli::domains::register_network_commands(app, ctx, result);
     cdpcli::domains::register_dom_commands(app, ctx, result);
     cdpcli::cli::register_passthrough_commands(app, ctx, result);
-
-    // ----------------------------------------------------------------------
-    // launch / shutdown — legacy dispatch, still in commands.cpp
-    // ----------------------------------------------------------------------
-    std::string launch_browser = "auto"; bool launch_headless = false;
-    int launch_port = 9222; std::string launch_profile;
-    std::vector<std::string> launch_extra;
-    auto* launch = app.add_subcommand("launch",
-        "Launch Chrome/Edge with --remote-debugging-port");
-    launch->add_option("--browser,-b", launch_browser,
-                       "Browser: chrome|edge|auto")->capture_default_str();
-    launch->add_flag("--headless", launch_headless, "Run headless");
-    launch->add_option("--port", launch_port, "Debug port")->capture_default_str();
-    launch->add_option("--profile", launch_profile, "User data dir (default: temp dir)");
-    launch->add_option("--extra", launch_extra,
-                       "Extra args appended to browser invocation")
-        ->allow_extra_args(false);
-
-    app.add_subcommand("shutdown", "Shut down the last launched browser");
+    cdpcli::cli::register_lifecycle_commands(app, ctx, result);
 
     // ----------------------------------------------------------------------
     // Parse
@@ -133,28 +116,6 @@ int main(int argc, char** argv) {
 
     // Legacy inline dispatch for commands still in commands.cpp.
     auto got = [&](CLI::App* sub) -> bool { return sub->parsed(); };
-
-    if (got(launch)) {
-        BrowserType bt = BrowserType::Auto;
-        if (launch_browser == "chrome") bt = BrowserType::Chrome;
-        else if (launch_browser == "edge") bt = BrowserType::Edge;
-        else if (launch_browser == "auto") bt = BrowserType::Auto;
-        else {
-            std::cerr << "cdp-cli: invalid --browser '" << launch_browser
-                      << "'. Valid: chrome|edge|auto\n";
-            return static_cast<int>(ExitCode::BadArgs);
-        }
-        return run_command(*ctx, [&](const Context& c) {
-            std::filesystem::path profile = launch_profile.empty()
-                                             ? std::filesystem::path()
-                                             : std::filesystem::path(launch_profile);
-            return cmd_launch(c, bt, launch_port, launch_headless, profile,
-                              launch_extra);
-        });
-    }
-    if (got(app.get_subcommand("shutdown"))) {
-        return run_command(*ctx, [](const Context& c) { return cmd_shutdown(c); });
-    }
 
     // No subcommand selected — print help and exit 0.
     std::cout << app.help("", CLI::AppFormatMode::Normal);
