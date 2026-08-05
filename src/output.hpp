@@ -1,13 +1,15 @@
 // output.hpp — output formatting (table / json / yaml)
+//
+// Format enum is defined in context.hpp (see comment there for why).
 #pragma once
+
+#include "context.hpp"
 
 #include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
 
 namespace cdpcli {
-
-enum class Format { Table, Json, Yaml };
 
 class OutputFormatter {
 public:
@@ -36,6 +38,12 @@ private:
     Format fmt_;
     bool pretty_;
 };
+
+// Convenience: print using a Context's format/pretty settings.
+void print(const Context& ctx, const nlohmann::json& data);
+void print_table(const Context& ctx,
+                 const std::vector<std::string>& headers,
+                 const std::vector<std::vector<std::string>>& rows);
 
 // Convert "table" | "json" | "yaml" string to Format enum. Returns
 // Format::Table if the string is not recognized. Sets *ok to false on miss.

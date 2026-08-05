@@ -14,23 +14,6 @@
 
 namespace cdpcli {
 
-// Print a value via the formatter configured in ctx.
-void print(const Context& ctx, const nlohmann::json& data);
-void print_table(const Context& ctx,
-                 const std::vector<std::string>& headers,
-                 const std::vector<std::vector<std::string>>& rows);
-
-// Exit codes used by main.cpp.
-enum class ExitCode : int {
-    OK = 0,
-    BadArgs = 1,
-    ConnectionError = 2,
-    CdpMethodError = 3,
-    Timeout = 4,
-    NotFound = 5,
-    IOError = 6,
-};
-
 // Command implementations. Each returns an int (exit code) and writes its
 // output to stdout via the formatter from `ctx`.
 int cmd_version(const Context& ctx);

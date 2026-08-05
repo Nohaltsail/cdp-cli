@@ -280,4 +280,14 @@ void OutputFormatter::print_raw_bytes(const unsigned char* data, size_t size) co
     }
 }
 
+void print(const Context& ctx, const nlohmann::json& data) {
+    OutputFormatter(ctx.format, ctx.pretty).print(data);
+}
+
+void print_table(const Context& ctx,
+                 const std::vector<std::string>& headers,
+                 const std::vector<std::vector<std::string>>& rows) {
+    OutputFormatter(ctx.format, ctx.pretty).print_table(headers, rows);
+}
+
 } // namespace cdpcli

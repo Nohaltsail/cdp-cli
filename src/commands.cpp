@@ -17,20 +17,6 @@
 namespace cdpcli {
 
 // ---------------------------------------------------------------------------
-
-void print(const Context& ctx, const nlohmann::json& data) {
-    OutputFormatter of(ctx.format, ctx.pretty);
-    of.print(data);
-}
-
-void print_table(const Context& ctx,
-                 const std::vector<std::string>& headers,
-                 const std::vector<std::vector<std::string>>& rows) {
-    OutputFormatter of(ctx.format, ctx.pretty);
-    of.print_table(headers, rows);
-}
-
-// ---------------------------------------------------------------------------
 // version
 // ---------------------------------------------------------------------------
 
