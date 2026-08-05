@@ -3,6 +3,7 @@
 
 #include "browser_launcher.hpp"
 #include "cdp_client.hpp"
+#include "context.hpp"
 #include "discovery.hpp"
 #include "output.hpp"
 
@@ -12,27 +13,6 @@
 #include <vector>
 
 namespace cdpcli {
-
-// Global connection / formatting context for a single invocation.
-struct Context {
-    std::string host = "127.0.0.1";
-    int port = 9222;
-    std::string target_spec;   // "" = first page; otherwise id or url-pattern
-    Format format = Format::Table;
-    bool pretty = true;
-    bool verbose = false;
-};
-
-// Connect to a page-level target. Resolves `ctx.target_spec` to a target
-// via /json/list, then connects to its webSocketDebuggerUrl. Throws on error.
-// `enable_page_domain` automatically enables Page events when true.
-class CdpClient;
-std::unique_ptr<CdpClient> connect_to_page_target(const Context& ctx,
-                                                  bool enable_page_domain = false);
-
-// Connect to the browser-level endpoint (/devtools/browser). Used for
-// Browser.* and Target.* commands that operate at the browser level.
-std::unique_ptr<CdpClient> connect_to_browser(const Context& ctx);
 
 // Print a value via the formatter configured in ctx.
 void print(const Context& ctx, const nlohmann::json& data);

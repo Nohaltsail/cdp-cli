@@ -2,6 +2,7 @@
 #include "commands.hpp"
 
 #include "discovery.hpp"
+#include "session.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -27,60 +28,6 @@ void print_table(const Context& ctx,
                  const std::vector<std::vector<std::string>>& rows) {
     OutputFormatter of(ctx.format, ctx.pretty);
     of.print_table(headers, rows);
-}
-
-// ---------------------------------------------------------------------------
-
-std::unique_ptr<CdpClient> connect_to_page_target(const Context& ctx,
-                                                  bool enable_page_domain) {
-    auto target = find_target(ctx.host, ctx.port, ctx.target_spec);
-    if (target.ws_url.empty()) {
-        throw CdpError("no CDP page target found" +
-                       (ctx.target_spec.empty() ? "" :
-                        " matching: " + ctx.target_spec));
-    }
-    // Recent Chromium/Edge rejects WS upgrades whose Host header uses a raw
-    // IP (127.0.0.1); rewrite to "localhost" which the check accepts.
-    std::string ws_url = target.ws_url;
-    if (ws_url.rfind("ws://127.0.0.1", 0) == 0) {
-        ws_url.replace(0, strlen("ws://127.0.0.1"), "ws://localhost");
-    }
-    if (ctx.verbose) {
-        std::cerr << "[cdp-cli] connecting to page target: " << target.url
-                  << " (" << target.id << ") ws=" << ws_url << "\n";
-    }
-    auto client = std::make_unique<CdpClient>(ws_url);
-    ConnectOptions co;
-    co.timeout = std::chrono::seconds(5);
-    if (!client->connect(co)) {
-        throw CdpError("cannot connect to WebSocket: " + ws_url);
-    }
-    if (enable_page_domain) {
-        client->send("Page.enable");
-    }
-    return client;
-}
-
-std::unique_ptr<CdpClient> connect_to_browser(const Context& ctx) {
-    auto url = browser_ws_url(ctx.host, ctx.port);
-    if (url.empty()) {
-        throw CdpError("browser endpoint not reachable at " + ctx.host + ":" +
-                       std::to_string(ctx.port));
-    }
-    std::string url_local = url;
-    if (url_local.rfind("ws://127.0.0.1", 0) == 0) {
-        url_local.replace(0, strlen("ws://127.0.0.1"), "ws://localhost");
-    }
-    if (ctx.verbose) {
-        std::cerr << "[cdp-cli] connecting to browser endpoint: " << url_local << "\n";
-    }
-    auto client = std::make_unique<CdpClient>(url_local);
-    ConnectOptions co;
-    co.timeout = std::chrono::seconds(5);
-    if (!client->connect(co)) {
-        throw CdpError("cannot connect to browser WebSocket: " + url_local);
-    }
-    return client;
 }
 
 // ---------------------------------------------------------------------------
@@ -190,7 +137,7 @@ int cmd_tabs_activate(const Context& ctx, const std::string& target_id) {
 int cmd_navigate(const Context& ctx, const std::string& url,
                  std::chrono::seconds timeout) {
     try {
-        auto client = connect_to_page_target(ctx, /*enable_page=*/true);
+        auto client = connect_to_page(ctx, /*enable_page=*/true);
         // Kick off navigation in a thread so we can wait for the load event.
         auto nav_future = std::async(std::launch::async, [&]() {
             return client->send("Page.navigate", {{"url", url}});
@@ -219,7 +166,7 @@ int cmd_navigate(const Context& ctx, const std::string& url,
 
 int cmd_reload(const Context& ctx, bool ignore_cache) {
     try {
-        auto client = connect_to_page_target(ctx, /*enable_page=*/true);
+        auto client = connect_to_page(ctx, /*enable_page=*/true);
         nlohmann::json params;
         if (ignore_cache) params["ignoreCache"] = true;
         auto result = client->send("Page.reload", params);
@@ -237,7 +184,7 @@ int cmd_reload(const Context& ctx, bool ignore_cache) {
 
 int cmd_eval(const Context& ctx, const std::string& expression) {
     try {
-        auto client = connect_to_page_target(ctx);
+        auto client = connect_to_page(ctx);
         nlohmann::json params = {
             {"expression", expression},
             {"returnByValue", true},
@@ -285,7 +232,7 @@ int cmd_screenshot(const Context& ctx,
                    int quality,
                    bool fullpage) {
     try {
-        auto client = connect_to_page_target(ctx);
+        auto client = connect_to_page(ctx);
         nlohmann::json params = {{"format", format}};
         if (format == "jpeg") {
             params["quality"] = quality;
@@ -327,7 +274,7 @@ int cmd_pdf(const Context& ctx,
             bool landscape,
             const std::string& paper_format) {
     try {
-        auto client = connect_to_page_target(ctx);
+        auto client = connect_to_page(ctx);
         nlohmann::json params;
         if (landscape) params["landscape"] = true;
         if (!paper_format.empty()) params["paperFormat"] = paper_format;
@@ -362,7 +309,7 @@ int cmd_pdf(const Context& ctx,
 
 int cmd_cookies_get(const Context& ctx, const std::string& domain) {
     try {
-        auto client = connect_to_page_target(ctx);
+        auto client = connect_to_page(ctx);
         // Network.getAllCookies returns ALL cookies; we filter by domain locally.
         auto result = client->send("Network.getAllCookies");
         auto cookies = result.value("cookies", nlohmann::json::array());
@@ -405,7 +352,7 @@ int cmd_cookies_set(const Context& ctx, const std::string& name,
                     const std::string& value, const std::string& domain,
                     const std::string& path) {
     try {
-        auto client = connect_to_page_target(ctx);
+        auto client = connect_to_page(ctx);
         nlohmann::json params = {
             {"name", name},
             {"value", value},
@@ -425,7 +372,7 @@ int cmd_cookies_set(const Context& ctx, const std::string& name,
 
 int cmd_cookies_clear(const Context& ctx) {
     try {
-        auto client = connect_to_page_target(ctx);
+        auto client = connect_to_page(ctx);
         auto result = client->send("Network.clearBrowserCookies");
         print(ctx, result);
         return static_cast<int>(ExitCode::OK);
@@ -441,7 +388,7 @@ int cmd_cookies_clear(const Context& ctx) {
 
 int cmd_click(const Context& ctx, const std::string& selector) {
     try {
-        auto client = connect_to_page_target(ctx);
+        auto client = connect_to_page(ctx);
         auto doc = client->send("DOM.getDocument", {{"depth", 0}});
         auto root = doc.value("root", nlohmann::json::object());
         auto node_id = root.value("nodeId", 0);
@@ -492,7 +439,7 @@ int cmd_click(const Context& ctx, const std::string& selector) {
 int cmd_wait(const Context& ctx, const std::string& event_name,
               std::chrono::seconds timeout) {
     try {
-        auto client = connect_to_page_target(ctx);
+        auto client = connect_to_page(ctx);
         // Auto-enable the domain hinted by the event name.
         auto dot = event_name.find('.');
         if (dot != std::string::npos) {
@@ -556,7 +503,7 @@ int cmd_send(const Context& ctx, const std::string& method,
         if (is_browser_method) {
             client = connect_to_browser(ctx);
         } else {
-            client = connect_to_page_target(ctx);
+            client = connect_to_page(ctx);
         }
         auto result = client->send(method, params);
         print(ctx, result);
