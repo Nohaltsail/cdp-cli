@@ -17,50 +17,6 @@
 namespace cdpcli {
 
 // ---------------------------------------------------------------------------
-// eval
-// ---------------------------------------------------------------------------
-
-int cmd_eval(const Context& ctx, const std::string& expression) {
-    try {
-        auto client = connect_to_page(ctx);
-        nlohmann::json params = {
-            {"expression", expression},
-            {"returnByValue", true},
-            {"awaitPromise", true},
-            {"userGesture", true},
-        };
-        auto result = client->send("Runtime.evaluate", params);
-        if (result.contains("exceptionDetails") && !result["exceptionDetails"].is_null()) {
-            // Surface the exception details separately.
-            if (ctx.format == Format::Table) {
-                auto d = result["exceptionDetails"];
-                std::vector<std::vector<std::string>> rows;
-                rows.push_back({d.value("text", ""),
-                                d.value("exceptionId", 0) ? std::to_string(d["exceptionId"].get<int>()) : "",
-                                d.contains("exception") ? d["exception"].value("description", "") : ""});
-                print_table(ctx, {"text", "exceptionId", "description"}, rows);
-            } else {
-                print(ctx, result);
-            }
-            return static_cast<int>(ExitCode::CdpMethodError);
-        }
-        if (ctx.format == Format::Table) {
-            auto r = result.value("result", nlohmann::json::object());
-            std::vector<std::vector<std::string>> rows;
-            rows.push_back({r.value("type", ""),
-                            r.value("value", nlohmann::json{}).dump()});
-            print_table(ctx, {"type", "value"}, rows);
-        } else {
-            print(ctx, result);
-        }
-        return static_cast<int>(ExitCode::OK);
-    } catch (const CdpError& e) {
-        std::cerr << "cdp-cli: Runtime.evaluate failed: " << e.what() << "\n";
-        return static_cast<int>(ExitCode::CdpMethodError);
-    }
-}
-
-// ---------------------------------------------------------------------------
 // cookies
 // ---------------------------------------------------------------------------
 

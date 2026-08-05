@@ -10,6 +10,7 @@
 #include "context.hpp"
 #include "domains/browser.hpp"
 #include "domains/page.hpp"
+#include "domains/runtime.hpp"
 #include "domains/target.hpp"
 #include "output.hpp"
 #include "platform.hpp"
@@ -89,15 +90,11 @@ int main(int argc, char** argv) {
     cdpcli::domains::register_browser_commands(app, ctx, result);
     cdpcli::domains::register_target_commands(app, ctx, result);
     cdpcli::domains::register_page_commands(app, ctx, result);
+    cdpcli::domains::register_runtime_commands(app, ctx, result);
 
     // ----------------------------------------------------------------------
-    // eval — legacy dispatch, still in commands.cpp
+    // cookies (group) — legacy dispatch, still in commands.cpp
     // ----------------------------------------------------------------------
-    std::string eval_expr;
-    auto* ev = app.add_subcommand("eval", "Evaluate a JavaScript expression");
-    ev->add_option("expression", eval_expr, "JavaScript to evaluate")->required();
-
-    // cookies (group)
     auto* cookies = app.add_subcommand("cookies", "Get/set/clear cookies");
     std::string cookies_domain;
     auto* cookies_get = cookies->add_subcommand("get", "List cookies");
@@ -166,11 +163,6 @@ int main(int argc, char** argv) {
     // Legacy inline dispatch for commands still in commands.cpp.
     auto got = [&](CLI::App* sub) -> bool { return sub->parsed(); };
 
-    if (got(ev)) {
-        return run_command(*ctx, [&](const Context& c) {
-            return cmd_eval(c, eval_expr);
-        });
-    }
     if (got(cookies_get)) {
         return run_command(*ctx, [&](const Context& c) {
             return cmd_cookies_get(c, cookies_domain);
