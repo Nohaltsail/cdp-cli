@@ -101,6 +101,7 @@ add_executable(cdp-cli
     src/cmd_runner.cpp
     src/domains/browser.cpp
     src/domains/target.cpp
+    src/domains/page.cpp
     src/commands.cpp
 )
 

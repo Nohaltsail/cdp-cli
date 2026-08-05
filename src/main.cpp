@@ -9,6 +9,7 @@
 #include "commands.hpp"
 #include "context.hpp"
 #include "domains/browser.hpp"
+#include "domains/page.hpp"
 #include "domains/target.hpp"
 #include "output.hpp"
 #include "platform.hpp"
@@ -87,39 +88,14 @@ int main(int argc, char** argv) {
     // ----------------------------------------------------------------------
     cdpcli::domains::register_browser_commands(app, ctx, result);
     cdpcli::domains::register_target_commands(app, ctx, result);
+    cdpcli::domains::register_page_commands(app, ctx, result);
 
     // ----------------------------------------------------------------------
-    // navigate — legacy dispatch, still in commands.cpp
+    // eval — legacy dispatch, still in commands.cpp
     // ----------------------------------------------------------------------
-    std::string nav_url; int nav_timeout = 30;
-    auto* nav = app.add_subcommand("navigate", "Navigate the active target to a URL");
-    nav->add_option("url", nav_url, "Destination URL")->required();
-    nav->add_option("--timeout", nav_timeout, "Load timeout (seconds)")->capture_default_str();
-
-    // reload
-    bool reload_ignore_cache = false;
-    auto* reload = app.add_subcommand("reload", "Reload the active page");
-    reload->add_flag("--ignore-cache", reload_ignore_cache, "Bypass the cache on reload");
-
-    // eval
     std::string eval_expr;
     auto* ev = app.add_subcommand("eval", "Evaluate a JavaScript expression");
     ev->add_option("expression", eval_expr, "JavaScript to evaluate")->required();
-
-    // screenshot
-    std::string shot_out, shot_format = "png"; int shot_quality = 80; bool shot_fullpage = false;
-    auto* shot = app.add_subcommand("screenshot", "Capture a screenshot of the page");
-    shot->add_option("--out,-o", shot_out, "Output file path (omit for stdout)");
-    shot->add_option("--format", shot_format, "Image format: png|jpeg")->capture_default_str();
-    shot->add_option("--quality", shot_quality, "JPEG quality 1-100 (jpeg only)")->capture_default_str();
-    shot->add_flag("--fullpage", shot_fullpage, "Capture beyond the viewport (whole page)");
-
-    // pdf
-    std::string pdf_out, pdf_format = "A4"; bool pdf_landscape = false;
-    auto* pdf_cmd = app.add_subcommand("pdf", "Print the page to PDF");
-    pdf_cmd->add_option("--out,-o", pdf_out, "Output file path (omit for stdout)");
-    pdf_cmd->add_flag("--landscape", pdf_landscape, "Landscape orientation");
-    pdf_cmd->add_option("--paper-format", pdf_format, "Paper format: A4|Letter|...")->capture_default_str();
 
     // cookies (group)
     auto* cookies = app.add_subcommand("cookies", "Get/set/clear cookies");
@@ -190,30 +166,9 @@ int main(int argc, char** argv) {
     // Legacy inline dispatch for commands still in commands.cpp.
     auto got = [&](CLI::App* sub) -> bool { return sub->parsed(); };
 
-    if (got(nav)) {
-        return run_command(*ctx, [&](const Context& c) {
-            return cmd_navigate(c, nav_url, std::chrono::seconds(nav_timeout));
-        });
-    }
-    if (got(reload)) {
-        return run_command(*ctx, [&](const Context& c) {
-            return cmd_reload(c, reload_ignore_cache);
-        });
-    }
     if (got(ev)) {
         return run_command(*ctx, [&](const Context& c) {
             return cmd_eval(c, eval_expr);
-        });
-    }
-    if (got(shot)) {
-        return run_command(*ctx, [&](const Context& c) {
-            return cmd_screenshot(c, shot_out, shot_format, shot_quality,
-                                  shot_fullpage);
-        });
-    }
-    if (got(pdf_cmd)) {
-        return run_command(*ctx, [&](const Context& c) {
-            return cmd_pdf(c, pdf_out, pdf_landscape, pdf_format);
         });
     }
     if (got(cookies_get)) {

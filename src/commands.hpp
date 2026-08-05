@@ -16,20 +16,7 @@ namespace cdpcli {
 
 // Command implementations. Each returns an int (exit code) and writes its
 // output to stdout via the formatter from `ctx`.
-int cmd_navigate(const Context& ctx, const std::string& url,
-                 std::chrono::seconds timeout);
-int cmd_reload(const Context& ctx, bool ignore_cache);
 int cmd_eval(const Context& ctx, const std::string& expression);
-
-int cmd_screenshot(const Context& ctx,
-                   const std::string& out_path,
-                   const std::string& format,   // "png" or "jpeg"
-                   int quality,                // jpeg only, 1-100
-                   bool fullpage);
-int cmd_pdf(const Context& ctx,
-            const std::string& out_path,
-            bool landscape,
-            const std::string& paper_format);  // "A4", "Letter"
 
 int cmd_cookies_get(const Context& ctx, const std::string& domain);
 int cmd_cookies_set(const Context& ctx, const std::string& name,
