@@ -153,7 +153,7 @@ LaunchedBrowser launch_browser(const LaunchOptions& opts) {
     kill_process(out.pid);
     throw PlatformError("browser did not expose CDP at port " +
                         std::to_string(opts.port) +
-                        " within 10 seconds (started: " + out.exe_path + ")");
+                        " within 15 seconds (started: " + out.exe_path + ")");
 }
 
 bool shutdown_browser(Pid pid) {

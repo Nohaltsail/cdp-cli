@@ -400,9 +400,9 @@ Pass `--port <different-port>` to `launch`, or kill whatever is using
 
 ### Browser not found
 
-`launch --browser auto` searches a few well-known paths. If you have
-Chrome/Edge installed elsewhere, pass the absolute path via
-`--profile` is *not* it — instead use your shell to start the browser
+`launch --browser auto` searches a few well-known paths. If Chrome/Edge
+is installed elsewhere, note that `--profile` sets the **user data dir**,
+not the browser binary path — so you'll need to start the browser
 manually and let cdp-cli connect to it:
 
 ```bash
