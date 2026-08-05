@@ -9,6 +9,7 @@
 #include "commands.hpp"
 #include "context.hpp"
 #include "domains/browser.hpp"
+#include "domains/dom.hpp"
 #include "domains/network.hpp"
 #include "domains/page.hpp"
 #include "domains/runtime.hpp"
@@ -93,16 +94,11 @@ int main(int argc, char** argv) {
     cdpcli::domains::register_page_commands(app, ctx, result);
     cdpcli::domains::register_runtime_commands(app, ctx, result);
     cdpcli::domains::register_network_commands(app, ctx, result);
+    cdpcli::domains::register_dom_commands(app, ctx, result);
 
     // ----------------------------------------------------------------------
-    // click — legacy dispatch, still in commands.cpp
+    // wait — legacy dispatch, still in commands.cpp
     // ----------------------------------------------------------------------
-    std::string click_selector;
-    auto* click = app.add_subcommand("click",
-        "Click the first element matching a CSS selector");
-    click->add_option("selector", click_selector, "CSS selector")->required();
-
-    // wait
     std::string wait_event; int wait_timeout = 60;
     auto* wait = app.add_subcommand("wait", "Block until a CDP event fires");
     wait->add_option("event", wait_event, "Event name (Domain.event)")->required();
@@ -151,11 +147,6 @@ int main(int argc, char** argv) {
     // Legacy inline dispatch for commands still in commands.cpp.
     auto got = [&](CLI::App* sub) -> bool { return sub->parsed(); };
 
-    if (got(click)) {
-        return run_command(*ctx, [&](const Context& c) {
-            return cmd_click(c, click_selector);
-        });
-    }
     if (got(wait)) {
         return run_command(*ctx, [&](const Context& c) {
             return cmd_wait(c, wait_event, std::chrono::seconds(wait_timeout));

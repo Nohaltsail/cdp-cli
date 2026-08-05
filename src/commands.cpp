@@ -17,56 +17,6 @@
 namespace cdpcli {
 
 // ---------------------------------------------------------------------------
-// click
-// ---------------------------------------------------------------------------
-
-int cmd_click(const Context& ctx, const std::string& selector) {
-    try {
-        auto client = connect_to_page(ctx);
-        auto doc = client->send("DOM.getDocument", {{"depth", 0}});
-        auto root = doc.value("root", nlohmann::json::object());
-        auto node_id = root.value("nodeId", 0);
-        auto q = client->send("DOM.querySelector",
-                              {{"nodeId", node_id}, {"selector", selector}});
-        int target_id = q.value("nodeId", 0);
-        if (target_id == 0) {
-            std::cerr << "cdp-cli: selector matched no node: " << selector << "\n";
-            return static_cast<int>(ExitCode::NotFound);
-        }
-        auto box = client->send("DOM.getBoxModel", {{"nodeId", target_id}});
-        auto content = box.value("model", nlohmann::json::object()).value("content", nlohmann::json::array());
-        if (content.empty() || content.size() < 8) {
-            std::cerr << "cdp-cli: could not determine click coordinates\n";
-            return static_cast<int>(ExitCode::CdpMethodError);
-        }
-        double x = (content[0].get<double>() + content[4].get<double>()) / 2.0;
-        double y = (content[1].get<double>() + content[5].get<double>()) / 2.0;
-        nlohmann::json press = {
-            {"type", "mousePressed"},
-            {"x", x}, {"y", y},
-            {"button", "left"}, {"clickCount", 1},
-        };
-        nlohmann::json release = {
-            {"type", "mouseReleased"},
-            {"x", x}, {"y", y},
-            {"button", "left"}, {"clickCount", 1},
-        };
-        client->send("Input.dispatchMouseEvent", press);
-        client->send("Input.dispatchMouseEvent", release);
-        nlohmann::json result = {
-            {"selector", selector},
-            {"x", x}, {"y", y},
-            {"clicked", true},
-        };
-        print(ctx, result);
-        return static_cast<int>(ExitCode::OK);
-    } catch (const CdpError& e) {
-        std::cerr << "cdp-cli: click failed: " << e.what() << "\n";
-        return static_cast<int>(ExitCode::CdpMethodError);
-    }
-}
-
-// ---------------------------------------------------------------------------
 // wait
 // ---------------------------------------------------------------------------
 

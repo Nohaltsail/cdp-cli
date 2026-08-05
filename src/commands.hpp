@@ -16,8 +16,6 @@ namespace cdpcli {
 
 // Command implementations. Each returns an int (exit code) and writes its
 // output to stdout via the formatter from `ctx`.
-int cmd_click(const Context& ctx, const std::string& selector);
-
 int cmd_wait(const Context& ctx, const std::string& event_name,
               std::chrono::seconds timeout);
 
