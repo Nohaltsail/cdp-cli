@@ -107,7 +107,6 @@ add_executable(cdp-cli
     src/domains/dom.cpp
     src/cli/passthrough.cpp
     src/cli/lifecycle.cpp
-    src/commands.cpp
 )
 
 target_include_directories(cdp-cli PRIVATE src)
