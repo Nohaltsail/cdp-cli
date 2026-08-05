@@ -17,34 +17,6 @@
 namespace cdpcli {
 
 // ---------------------------------------------------------------------------
-// version
-// ---------------------------------------------------------------------------
-
-int cmd_version(const Context& ctx) {
-    try {
-        auto client = connect_to_browser(ctx);
-        auto result = client->send("Browser.getVersion");
-        if (ctx.format == Format::Table) {
-            std::vector<std::vector<std::string>> rows;
-            rows.push_back({result.value("product", ""),
-                            result.value("protocolVersion", ""),
-                            result.value("userAgent", ""),
-                            result.value("jsVersion", ""),
-                            result.value("revision", "")});
-            print_table(ctx,
-                        {"product", "protocol", "userAgent", "jsVersion", "revision"},
-                        rows);
-        } else {
-            print(ctx, result);
-        }
-        return static_cast<int>(ExitCode::OK);
-    } catch (const CdpError& e) {
-        std::cerr << "cdp-cli: " << e.what() << "\n";
-        return static_cast<int>(ExitCode::CdpMethodError);
-    }
-}
-
-// ---------------------------------------------------------------------------
 // tabs list / new / close / activate
 // ---------------------------------------------------------------------------
 
