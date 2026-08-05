@@ -2,6 +2,8 @@
 // All platform-specific #ifdefs are confined here. Other headers must NOT use #ifdef _WIN32.
 #pragma once
 
+#include "errors.hpp"
+
 #include <string>
 #include <vector>
 #include <filesystem>
@@ -26,12 +28,6 @@ struct Pid {
     bool valid() const noexcept { return value != 0; }
     std::string to_string() const;
     bool operator==(Pid other) const noexcept { return value == other.value; }
-};
-
-// Custom error type for platform operations.
-class PlatformError : public std::runtime_error {
-public:
-    explicit PlatformError(const std::string& msg) : std::runtime_error(msg) {}
 };
 
 // Find the browser executable path for the given type. Throws PlatformError if not found.

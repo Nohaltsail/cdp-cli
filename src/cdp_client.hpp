@@ -1,6 +1,8 @@
 // cdp_client.hpp — WebSocket JSON-RPC client for Chrome DevTools Protocol
 #pragma once
 
+#include "errors.hpp"
+
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
@@ -16,13 +18,6 @@
 #include <vector>
 
 namespace cdpcli {
-
-// Thrown when CDP returns an error response, or when the WebSocket is
-// disconnected during a blocking call.
-class CdpError : public std::runtime_error {
-public:
-    explicit CdpError(const std::string& msg) : std::runtime_error(msg) {}
-};
 
 // Connection options used by CdpClient::connect.
 struct ConnectOptions {
