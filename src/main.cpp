@@ -5,7 +5,7 @@
 // still use the legacy inline dispatch below. Each subsequent migration task
 // converts one more command group to the registration pattern and removes
 // its legacy dispatch block.
-#include "browser_launcher.hpp"
+#include "cli/passthrough.hpp"
 #include "commands.hpp"
 #include "context.hpp"
 #include "domains/browser.hpp"
@@ -95,23 +95,11 @@ int main(int argc, char** argv) {
     cdpcli::domains::register_runtime_commands(app, ctx, result);
     cdpcli::domains::register_network_commands(app, ctx, result);
     cdpcli::domains::register_dom_commands(app, ctx, result);
+    cdpcli::cli::register_passthrough_commands(app, ctx, result);
 
     // ----------------------------------------------------------------------
-    // wait — legacy dispatch, still in commands.cpp
+    // launch / shutdown — legacy dispatch, still in commands.cpp
     // ----------------------------------------------------------------------
-    std::string wait_event; int wait_timeout = 60;
-    auto* wait = app.add_subcommand("wait", "Block until a CDP event fires");
-    wait->add_option("event", wait_event, "Event name (Domain.event)")->required();
-    wait->add_option("--timeout", wait_timeout, "Timeout in seconds")->capture_default_str();
-
-    // send (raw passthrough)
-    std::string send_method, send_params;
-    auto* send_cmd = app.add_subcommand("send",
-        "Send an arbitrary CDP method (raw passthrough)");
-    send_cmd->add_option("method", send_method, "Domain.method")->required();
-    send_cmd->add_option("params", send_params, "JSON literal, @file.json or - for stdin");
-
-    // launch
     std::string launch_browser = "auto"; bool launch_headless = false;
     int launch_port = 9222; std::string launch_profile;
     std::vector<std::string> launch_extra;
@@ -126,7 +114,6 @@ int main(int argc, char** argv) {
                        "Extra args appended to browser invocation")
         ->allow_extra_args(false);
 
-    // shutdown
     app.add_subcommand("shutdown", "Shut down the last launched browser");
 
     // ----------------------------------------------------------------------
@@ -147,16 +134,6 @@ int main(int argc, char** argv) {
     // Legacy inline dispatch for commands still in commands.cpp.
     auto got = [&](CLI::App* sub) -> bool { return sub->parsed(); };
 
-    if (got(wait)) {
-        return run_command(*ctx, [&](const Context& c) {
-            return cmd_wait(c, wait_event, std::chrono::seconds(wait_timeout));
-        });
-    }
-    if (got(send_cmd)) {
-        return run_command(*ctx, [&](const Context& c) {
-            return cmd_send(c, send_method, send_params);
-        });
-    }
     if (got(launch)) {
         BrowserType bt = BrowserType::Auto;
         if (launch_browser == "chrome") bt = BrowserType::Chrome;

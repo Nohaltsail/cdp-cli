@@ -105,6 +105,7 @@ add_executable(cdp-cli
     src/domains/runtime.cpp
     src/domains/network.cpp
     src/domains/dom.cpp
+    src/cli/passthrough.cpp
     src/commands.cpp
 )
 

@@ -16,14 +16,6 @@ namespace cdpcli {
 
 // Command implementations. Each returns an int (exit code) and writes its
 // output to stdout via the formatter from `ctx`.
-int cmd_wait(const Context& ctx, const std::string& event_name,
-              std::chrono::seconds timeout);
-
-// `params_input` may be: a JSON literal, "@file.json" to read from file,
-// or "-" to read from stdin. Empty means {}.
-int cmd_send(const Context& ctx, const std::string& method,
-             const std::string& params_input);
-
 int cmd_launch(const Context& ctx, BrowserType type, int port,
                bool headless, const std::filesystem::path& user_data_dir,
                const std::vector<std::string>& extra_args);
