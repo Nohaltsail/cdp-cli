@@ -16,11 +16,6 @@ namespace cdpcli {
 
 // Command implementations. Each returns an int (exit code) and writes its
 // output to stdout via the formatter from `ctx`.
-int cmd_tabs_list(const Context& ctx);
-int cmd_tabs_new(const Context& ctx, const std::string& url);
-int cmd_tabs_close(const Context& ctx, const std::string& target_id);
-int cmd_tabs_activate(const Context& ctx, const std::string& target_id);
-
 int cmd_navigate(const Context& ctx, const std::string& url,
                  std::chrono::seconds timeout);
 int cmd_reload(const Context& ctx, bool ignore_cache);

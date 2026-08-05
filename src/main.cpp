@@ -9,6 +9,7 @@
 #include "commands.hpp"
 #include "context.hpp"
 #include "domains/browser.hpp"
+#include "domains/target.hpp"
 #include "output.hpp"
 #include "platform.hpp"
 
@@ -82,29 +83,14 @@ int main(int argc, char** argv) {
         ->group("Output");
 
     // ----------------------------------------------------------------------
-    // New pattern: domain registration (version subcommand via browser domain)
+    // New pattern: domain registration (version via browser, tabs via target)
     // ----------------------------------------------------------------------
     cdpcli::domains::register_browser_commands(app, ctx, result);
+    cdpcli::domains::register_target_commands(app, ctx, result);
 
     // ----------------------------------------------------------------------
-    // tabs (group) — legacy dispatch, still in commands.cpp
+    // navigate — legacy dispatch, still in commands.cpp
     // ----------------------------------------------------------------------
-    auto* tabs = app.add_subcommand("tabs", "List and operate on browser targets");
-    auto* tabs_list = tabs->add_subcommand("list", "List all targets");
-    tabs_list->alias("ls");
-    std::string new_url;
-    auto* tabs_new = tabs->add_subcommand("new", "Open a new tab/window");
-    tabs_new->add_option("url", new_url, "Initial URL")->required();
-    std::string close_id;
-    auto* tabs_close = tabs->add_subcommand("close", "Close a target by id");
-    tabs_close->add_option("targetId", close_id, "Target id")->required();
-    std::string activate_id;
-    auto* tabs_activate = tabs->add_subcommand("activate",
-                                                "Activate (focus) a target");
-    tabs_activate->add_option("targetId", activate_id, "Target id")->required();
-    tabs->require_subcommand(0, 1);
-
-    // navigate
     std::string nav_url; int nav_timeout = 30;
     auto* nav = app.add_subcommand("navigate", "Navigate the active target to a URL");
     nav->add_option("url", nav_url, "Destination URL")->required();
@@ -204,24 +190,6 @@ int main(int argc, char** argv) {
     // Legacy inline dispatch for commands still in commands.cpp.
     auto got = [&](CLI::App* sub) -> bool { return sub->parsed(); };
 
-    if (got(tabs_list)) {
-        return run_command(*ctx, [](const Context& c) { return cmd_tabs_list(c); });
-    }
-    if (got(tabs_new)) {
-        return run_command(*ctx, [&](const Context& c) {
-            return cmd_tabs_new(c, new_url);
-        });
-    }
-    if (got(tabs_close)) {
-        return run_command(*ctx, [&](const Context& c) {
-            return cmd_tabs_close(c, close_id);
-        });
-    }
-    if (got(tabs_activate)) {
-        return run_command(*ctx, [&](const Context& c) {
-            return cmd_tabs_activate(c, activate_id);
-        });
-    }
     if (got(nav)) {
         return run_command(*ctx, [&](const Context& c) {
             return cmd_navigate(c, nav_url, std::chrono::seconds(nav_timeout));
