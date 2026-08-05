@@ -9,6 +9,7 @@
 #include "commands.hpp"
 #include "context.hpp"
 #include "domains/browser.hpp"
+#include "domains/network.hpp"
 #include "domains/page.hpp"
 #include "domains/runtime.hpp"
 #include "domains/target.hpp"
@@ -91,24 +92,11 @@ int main(int argc, char** argv) {
     cdpcli::domains::register_target_commands(app, ctx, result);
     cdpcli::domains::register_page_commands(app, ctx, result);
     cdpcli::domains::register_runtime_commands(app, ctx, result);
+    cdpcli::domains::register_network_commands(app, ctx, result);
 
     // ----------------------------------------------------------------------
-    // cookies (group) — legacy dispatch, still in commands.cpp
+    // click — legacy dispatch, still in commands.cpp
     // ----------------------------------------------------------------------
-    auto* cookies = app.add_subcommand("cookies", "Get/set/clear cookies");
-    std::string cookies_domain;
-    auto* cookies_get = cookies->add_subcommand("get", "List cookies");
-    cookies_get->add_option("--domain,-d", cookies_domain, "Filter cookies by domain substring");
-    std::string set_name, set_value, set_domain, set_path;
-    auto* cookies_set = cookies->add_subcommand("set", "Set a cookie");
-    cookies_set->add_option("name", set_name, "Cookie name")->required();
-    cookies_set->add_option("value", set_value, "Cookie value")->required();
-    cookies_set->add_option("--domain,-d", set_domain, "Cookie domain");
-    cookies_set->add_option("--path", set_path, "Cookie path");
-    cookies->add_subcommand("clear", "Delete all cookies");
-    cookies->require_subcommand(0, 1);
-
-    // click
     std::string click_selector;
     auto* click = app.add_subcommand("click",
         "Click the first element matching a CSS selector");
@@ -163,19 +151,6 @@ int main(int argc, char** argv) {
     // Legacy inline dispatch for commands still in commands.cpp.
     auto got = [&](CLI::App* sub) -> bool { return sub->parsed(); };
 
-    if (got(cookies_get)) {
-        return run_command(*ctx, [&](const Context& c) {
-            return cmd_cookies_get(c, cookies_domain);
-        });
-    }
-    if (got(cookies_set)) {
-        return run_command(*ctx, [&](const Context& c) {
-            return cmd_cookies_set(c, set_name, set_value, set_domain, set_path);
-        });
-    }
-    if (got(cookies->get_subcommand("clear"))) {
-        return run_command(*ctx, [](const Context& c) { return cmd_cookies_clear(c); });
-    }
     if (got(click)) {
         return run_command(*ctx, [&](const Context& c) {
             return cmd_click(c, click_selector);

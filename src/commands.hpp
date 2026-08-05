@@ -16,12 +16,6 @@ namespace cdpcli {
 
 // Command implementations. Each returns an int (exit code) and writes its
 // output to stdout via the formatter from `ctx`.
-int cmd_cookies_get(const Context& ctx, const std::string& domain);
-int cmd_cookies_set(const Context& ctx, const std::string& name,
-                    const std::string& value, const std::string& domain,
-                    const std::string& path);
-int cmd_cookies_clear(const Context& ctx);
-
 int cmd_click(const Context& ctx, const std::string& selector);
 
 int cmd_wait(const Context& ctx, const std::string& event_name,

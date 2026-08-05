@@ -103,6 +103,7 @@ add_executable(cdp-cli
     src/domains/target.cpp
     src/domains/page.cpp
     src/domains/runtime.cpp
+    src/domains/network.cpp
     src/commands.cpp
 )
 
