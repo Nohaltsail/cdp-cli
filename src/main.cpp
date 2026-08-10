@@ -6,10 +6,13 @@
 // main.cpp itself only wires up global options and delegates to those
 // registration functions — no command logic lives here.
 #include "cli/lifecycle.hpp"
+#include "cli/interaction.hpp"
 #include "cli/passthrough.hpp"
 #include "context.hpp"
 #include "domains/browser.hpp"
 #include "domains/dom.hpp"
+#include "domains/emulation.hpp"
+#include "domains/fetch.hpp"
 #include "domains/log.hpp"
 #include "domains/network.hpp"
 #include "domains/page.hpp"
@@ -68,10 +71,13 @@ int main(int argc, char** argv) {
     cdpcli::domains::register_network_commands(app, ctx, result);
     cdpcli::domains::register_dom_commands(app, ctx, result);
     cdpcli::domains::register_log_commands(app, ctx, result);
+    cdpcli::domains::register_emulation_commands(app, ctx, result);
+    cdpcli::domains::register_fetch_commands(app, ctx, result);
 
     // --- CLI lifecycle command registration ---
     cdpcli::cli::register_passthrough_commands(app, ctx, result);
     cdpcli::cli::register_lifecycle_commands(app, ctx, result);
+    cdpcli::cli::register_interaction_commands(app, ctx, result);
 
     // --- Parse + dispatch ---
     try {

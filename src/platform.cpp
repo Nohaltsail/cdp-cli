@@ -428,4 +428,36 @@ std::vector<unsigned char> base64_decode(const std::string& s) {
     return out;
 }
 
+// ---------------------------------------------------------------------------
+// base64_encode
+// ---------------------------------------------------------------------------
+
+namespace {
+
+constexpr const char* kBase64Chars =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+} // namespace
+
+std::string base64_encode(const unsigned char* data, size_t size) {
+    std::string out;
+    out.reserve((size + 2) / 3 * 4);
+    for (size_t i = 0; i < size; i += 3) {
+        unsigned int b0 = data[i] << 16;
+        unsigned int b1 = (i + 1 < size) ? (data[i + 1] << 8) : 0;
+        unsigned int b2 = (i + 2 < size) ? data[i + 2] : 0;
+        unsigned int triple = b0 | b1 | b2;
+        out.push_back(kBase64Chars[(triple >> 18) & 0x3F]);
+        out.push_back(kBase64Chars[(triple >> 12) & 0x3F]);
+        out.push_back((i + 1 < size) ? kBase64Chars[(triple >> 6) & 0x3F] : '=');
+        out.push_back((i + 2 < size) ? kBase64Chars[triple & 0x3F] : '=');
+    }
+    return out;
+}
+
+std::string base64_encode(const std::string& s) {
+    return base64_encode(reinterpret_cast<const unsigned char*>(s.data()),
+                         s.size());
+}
+
 } // namespace cdpcli

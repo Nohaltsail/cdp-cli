@@ -230,6 +230,108 @@ void register_passthrough_commands(CLI::App& app, std::shared_ptr<Context> ctx,
         }
         result->ran = true;
     });
+
+    // watch <events> [--timeout N] — stream events in real-time.
+    // Each handler prints the event params as they arrive (the WS receive
+    // thread runs handlers one at a time, so output is naturally serialized).
+    auto watch_events = std::make_shared<std::string>();
+    auto watch_timeout = std::make_shared<int>(60);
+    auto* watch_cmd = app.add_subcommand("watch",
+        "Stream CDP events in real-time until timeout or Ctrl-C");
+    watch_cmd->add_option("events", *watch_events,
+        "Comma-separated event names (Domain.event)")->required();
+    watch_cmd->add_option("--timeout", *watch_timeout,
+        "Duration in seconds")->capture_default_str();
+    watch_cmd->callback([ctx, result, watch_events, watch_timeout]() {
+        try {
+            auto client = connect_to_page(*ctx);
+            std::vector<std::string> events;
+            std::string s = *watch_events;
+            size_t start = 0;
+            while (start <= s.size()) {
+                size_t comma = s.find(',', start);
+                if (comma == std::string::npos) {
+                    events.push_back(s.substr(start));
+                    break;
+                }
+                events.push_back(s.substr(start, comma - start));
+                start = comma + 1;
+            }
+            std::vector<EventToken> tokens;
+            for (const auto& ev : events) {
+                auto dot = ev.find('.');
+                if (dot != std::string::npos) {
+                    std::string domain = ev.substr(0, dot);
+                    try { client->send(domain + ".enable"); }
+                    catch (...) {}
+                }
+                tokens.push_back(client->on_event(ev,
+                    [ctx](const nlohmann::json& p) { print(*ctx, p); }));
+            }
+            std::this_thread::sleep_for(
+                std::chrono::seconds(*watch_timeout));
+            for (auto t : tokens) client->off_event(t);
+            result->code = static_cast<int>(ExitCode::OK);
+        } catch (const CdpError& e) {
+            std::cerr << "cdp-cli: watch failed: " << e.what() << "\n";
+            result->code = static_cast<int>(ExitCode::CdpMethodError);
+        } catch (const std::exception& e) {
+            std::cerr << "cdp-cli: watch failed: " << e.what() << "\n";
+            result->code = static_cast<int>(ExitCode::IOError);
+        }
+        result->ran = true;
+    });
+
+    // repl — persistent connection, read <method> [params] from stdin.
+    // Each line is sent on the SAME WebSocket (no per-command reconnect).
+    // Browser.*/Target.* methods need the browser endpoint — use `send` for those.
+    auto* repl_cmd = app.add_subcommand("repl",
+        "Interactive REPL on a persistent CDP connection");
+    repl_cmd->callback([ctx, result]() {
+        try {
+            auto client = connect_to_page(*ctx);
+            std::cerr << "cdp-cli repl — connected. Type 'quit' to exit.\ncdp-cli> ";
+            std::string line;
+            while (std::getline(std::cin, line)) {
+                while (!line.empty() && (line.front()==' '||line.front()=='\t'))
+                    line.erase(line.begin());
+                while (!line.empty() && (line.back()==' '||line.back()=='\t'
+                       || line.back()=='\r'||line.back()=='\n'))
+                    line.pop_back();
+                if (line.empty()) { std::cerr << "cdp-cli> "; continue; }
+                if (line == "quit" || line == "exit") break;
+
+                std::string method, params;
+                auto sp = line.find(' ');
+                if (sp == std::string::npos) {
+                    method = line;
+                } else {
+                    method = line.substr(0, sp);
+                    params = line.substr(sp + 1);
+                }
+                try {
+                    nlohmann::json p = load_params_input(params);
+                    auto r = client->send(method, p);
+                    print(*ctx, r);
+                } catch (const CdpError& e) {
+                    std::cerr << "cdp-cli: " << method
+                              << " failed: " << e.what() << "\n";
+                } catch (const std::exception& e) {
+                    std::cerr << "cdp-cli: " << method
+                              << " failed: " << e.what() << "\n";
+                }
+                std::cerr << "cdp-cli> ";
+            }
+            result->code = static_cast<int>(ExitCode::OK);
+        } catch (const CdpError& e) {
+            std::cerr << "cdp-cli: repl failed: " << e.what() << "\n";
+            result->code = static_cast<int>(ExitCode::CdpMethodError);
+        } catch (const std::exception& e) {
+            std::cerr << "cdp-cli: repl failed: " << e.what() << "\n";
+            result->code = static_cast<int>(ExitCode::IOError);
+        }
+        result->ran = true;
+    });
 }
 
 } // namespace cdpcli::cli

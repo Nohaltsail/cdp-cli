@@ -106,8 +106,11 @@ add_executable(cdp-cli
     src/domains/network.cpp
     src/domains/dom.cpp
     src/domains/log.cpp
+    src/domains/emulation.cpp
+    src/domains/fetch.cpp
     src/cli/passthrough.cpp
     src/cli/lifecycle.cpp
+    src/cli/interaction.cpp
 )
 
 target_include_directories(cdp-cli PRIVATE src)

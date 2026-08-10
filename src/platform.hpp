@@ -66,4 +66,8 @@ void write_binary_file(const std::filesystem::path& path,
 // Decode a base64 string into raw bytes. Throws on invalid input.
 std::vector<unsigned char> base64_decode(const std::string& s);
 
+// Encode raw bytes to a base64 string.
+std::string base64_encode(const unsigned char* data, size_t size);
+std::string base64_encode(const std::string& s);
+
 } // namespace cdpcli
