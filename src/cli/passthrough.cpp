@@ -16,6 +16,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <thread>
 
 namespace cdpcli::cli {
 
@@ -40,20 +41,85 @@ nlohmann::json load_params_input(const std::string& input) {
     return nlohmann::json::parse(input);
 }
 
+std::string js_string_escape(const std::string& s) {
+    std::string out;
+    out.reserve(s.size() + 4);
+    for (char c : s) {
+        if (c == '\\')      out += "\\\\";
+        else if (c == '\'') out += "\\'";
+        else                out += c;
+    }
+    return out;
+}
+
+// Poll Runtime.evaluate(expr) every 100ms; prints + returns exit code.
+int poll_predicate(const Context& ctx, int timeout_sec,
+                   const std::string& expr,
+                   const std::string& label,
+                   const std::string& target) {
+    try {
+        auto client = connect_to_page(ctx);
+        auto deadline = std::chrono::steady_clock::now()
+                       + std::chrono::seconds(timeout_sec);
+        while (true) {
+            nlohmann::json r = client->send("Runtime.evaluate", {
+                {"expression", expr},
+                {"returnByValue", true},
+                {"awaitPromise", false},
+            });
+            bool matched = false;
+            try {
+                matched = r.value("result", nlohmann::json::object())
+                           .value("value", false);
+            } catch (...) {}
+            if (matched) {
+                nlohmann::json out = {
+                    {"matched", true},
+                    {"label", label},
+                    {"target", target},
+                };
+                print(ctx, out);
+                return static_cast<int>(ExitCode::OK);
+            }
+            if (std::chrono::steady_clock::now() >= deadline) {
+                std::cerr << "cdp-cli: " << label
+                          << " timed out after " << timeout_sec << "s\n";
+                return static_cast<int>(ExitCode::Timeout);
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+    } catch (const CdpError& e) {
+        std::cerr << "cdp-cli: " << label << " failed: " << e.what() << "\n";
+        return static_cast<int>(ExitCode::CdpMethodError);
+    } catch (const std::exception& e) {
+        std::cerr << "cdp-cli: " << label << " failed: " << e.what() << "\n";
+        return static_cast<int>(ExitCode::IOError);
+    }
+}
+
 } // namespace
 
 void register_passthrough_commands(CLI::App& app, std::shared_ptr<Context> ctx,
                                    std::shared_ptr<CommandResult> result) {
-    // wait <Domain.event> [--timeout <sec>]
-    // Special: auto-enables the domain hinted by the event name (e.g. "Page"
-    // for "Page.loadEventFired") before subscribing. Some domains have no
-    // .enable method — the catch suppresses those.
+    // wait — parent group for "block until <condition>".
+    //   wait event <Domain.event>   block until a CDP event fires (the
+    //                               original behavior, now under a subcommand)
+    //   wait selector <css>         block until document.querySelector(css)
+    //   wait visible <css>          block until the element exists AND is
+    //                               non-zero-sized AND not hidden by CSS
+    //   wait text <substr>          block until document.body.innerText
+    //                               contains the substring
+    // selector/visible/text poll Runtime.evaluate every 100ms.
+    auto* wait = app.add_subcommand("wait", "Block until a condition is met");
+    wait->require_subcommand(0, 1);
+
     auto wait_event = std::make_shared<std::string>();
     auto wait_timeout = std::make_shared<int>(60);
-    auto* wait = app.add_subcommand("wait", "Block until a CDP event fires");
-    wait->add_option("event", *wait_event, "Event name (Domain.event)")->required();
-    wait->add_option("--timeout", *wait_timeout, "Timeout in seconds")->capture_default_str();
-    wait->callback([ctx, result, wait_event, wait_timeout]() {
+    auto* wait_event_cmd = wait->add_subcommand("event",
+        "Block until a CDP event fires");
+    wait_event_cmd->add_option("event", *wait_event, "Event name (Domain.event)")->required();
+    wait_event_cmd->add_option("--timeout", *wait_timeout, "Timeout in seconds")->capture_default_str();
+    wait_event_cmd->callback([ctx, result, wait_event, wait_timeout]() {
         try {
             auto client = connect_to_page(*ctx);
             auto dot = wait_event->find('.');
@@ -73,6 +139,52 @@ void register_passthrough_commands(CLI::App& app, std::shared_ptr<Context> ctx,
             std::cerr << "cdp-cli: wait failed: " << e.what() << "\n";
             result->code = static_cast<int>(ExitCode::IOError);
         }
+        result->ran = true;
+    });
+
+    auto wait_selector = std::make_shared<std::string>();
+    auto wait_sel_timeout = std::make_shared<int>(60);
+    auto* wait_sel_cmd = wait->add_subcommand("selector",
+        "Block until a CSS selector matches an element");
+    wait_sel_cmd->add_option("selector", *wait_selector, "CSS selector")->required();
+    wait_sel_cmd->add_option("--timeout", *wait_sel_timeout, "Timeout in seconds")->capture_default_str();
+    wait_sel_cmd->callback([ctx, result, wait_selector, wait_sel_timeout]() {
+        std::string escaped = js_string_escape(*wait_selector);
+        std::string expr = "(function(){return !!document.querySelector('" + escaped + "');})()";
+        result->code = poll_predicate(*ctx, *wait_sel_timeout, expr,
+                                      "wait selector", *wait_selector);
+        result->ran = true;
+    });
+
+    auto wait_vis_timeout = std::make_shared<int>(60);
+    auto* wait_vis_cmd = wait->add_subcommand("visible",
+        "Block until the element matching a CSS selector is visible");
+    wait_vis_cmd->add_option("selector", *wait_selector, "CSS selector")->required();
+    wait_vis_cmd->add_option("--timeout", *wait_vis_timeout, "Timeout in seconds")->capture_default_str();
+    wait_vis_cmd->callback([ctx, result, wait_selector, wait_vis_timeout]() {
+        std::string escaped = js_string_escape(*wait_selector);
+        std::string expr =
+            "(function(){var e=document.querySelector('" + escaped + "');"
+            "if(!e)return false;"
+            "var r=e.getBoundingClientRect();"
+            "var s=getComputedStyle(e);"
+            "return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none';})()";
+        result->code = poll_predicate(*ctx, *wait_vis_timeout, expr,
+                                      "wait visible", *wait_selector);
+        result->ran = true;
+    });
+
+    auto wait_text = std::make_shared<std::string>();
+    auto wait_text_timeout = std::make_shared<int>(60);
+    auto* wait_text_cmd = wait->add_subcommand("text",
+        "Block until the page body text contains a substring");
+    wait_text_cmd->add_option("text", *wait_text, "Substring to find")->required();
+    wait_text_cmd->add_option("--timeout", *wait_text_timeout, "Timeout in seconds")->capture_default_str();
+    wait_text_cmd->callback([ctx, result, wait_text, wait_text_timeout]() {
+        std::string escaped = js_string_escape(*wait_text);
+        std::string expr = "document.body.innerText.indexOf('" + escaped + "')!==-1";
+        result->code = poll_predicate(*ctx, *wait_text_timeout, expr,
+                                      "wait text", *wait_text);
         result->ran = true;
     });
 

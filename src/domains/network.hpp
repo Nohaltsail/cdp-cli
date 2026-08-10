@@ -27,6 +27,11 @@ public:
         return send("setCookie", params);
     }
     nlohmann::json clear_browser_cookies() { return send("clearBrowserCookies"); }
+    void enable() { send("enable"); }
+    void disable() { send("disable"); }
+    nlohmann::json get_response_body(const std::string& request_id) {
+        return send("getResponseBody", {{"requestId", request_id}});
+    }
 };
 
 void register_network_commands(CLI::App& app,

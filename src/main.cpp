@@ -10,6 +10,7 @@
 #include "context.hpp"
 #include "domains/browser.hpp"
 #include "domains/dom.hpp"
+#include "domains/log.hpp"
 #include "domains/network.hpp"
 #include "domains/page.hpp"
 #include "domains/runtime.hpp"
@@ -66,6 +67,7 @@ int main(int argc, char** argv) {
     cdpcli::domains::register_runtime_commands(app, ctx, result);
     cdpcli::domains::register_network_commands(app, ctx, result);
     cdpcli::domains::register_dom_commands(app, ctx, result);
+    cdpcli::domains::register_log_commands(app, ctx, result);
 
     // --- CLI lifecycle command registration ---
     cdpcli::cli::register_passthrough_commands(app, ctx, result);

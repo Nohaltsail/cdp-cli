@@ -149,6 +149,70 @@ void register_page_commands(CLI::App& app, std::shared_ptr<Context> ctx,
         }
         result->ran = true;
     });
+
+    auto nav_back_timeout = std::make_shared<int>(5);
+    auto* back_cmd = app.add_subcommand("back",
+        "Navigate browser history backward");
+    back_cmd->add_option("--timeout", *nav_back_timeout,
+                          "Load timeout (seconds)")->capture_default_str();
+    back_cmd->callback([ctx, result, nav_back_timeout]() {
+        try {
+            auto client = connect_to_page(*ctx, /*enable_page=*/true);
+            PageDomain d(*client);
+            d.client().send("Runtime.evaluate", {
+                {"expression", "history.back()"},
+                {"returnByValue", true},
+                {"awaitPromise", true},
+                {"userGesture", true},
+            });
+            try {
+                (void)d.client().wait_for_event("Page.loadEventFired",
+                                                 std::chrono::seconds(*nav_back_timeout));
+            } catch (const CdpError&) { /* no history / no navigation */ }
+            nlohmann::json r = {{"back", true}};
+            print(*ctx, r);
+            result->code = static_cast<int>(ExitCode::OK);
+        } catch (const CdpError& e) {
+            std::cerr << "cdp-cli: back failed: " << e.what() << "\n";
+            result->code = static_cast<int>(ExitCode::CdpMethodError);
+        } catch (const std::exception& e) {
+            std::cerr << "cdp-cli: back failed: " << e.what() << "\n";
+            result->code = static_cast<int>(ExitCode::IOError);
+        }
+        result->ran = true;
+    });
+
+    auto nav_fwd_timeout = std::make_shared<int>(5);
+    auto* fwd_cmd = app.add_subcommand("forward",
+        "Navigate browser history forward");
+    fwd_cmd->add_option("--timeout", *nav_fwd_timeout,
+                        "Load timeout (seconds)")->capture_default_str();
+    fwd_cmd->callback([ctx, result, nav_fwd_timeout]() {
+        try {
+            auto client = connect_to_page(*ctx, /*enable_page=*/true);
+            PageDomain d(*client);
+            d.client().send("Runtime.evaluate", {
+                {"expression", "history.forward()"},
+                {"returnByValue", true},
+                {"awaitPromise", true},
+                {"userGesture", true},
+            });
+            try {
+                (void)d.client().wait_for_event("Page.loadEventFired",
+                                                 std::chrono::seconds(*nav_fwd_timeout));
+            } catch (const CdpError&) { /* no forward history */ }
+            nlohmann::json r = {{"forward", true}};
+            print(*ctx, r);
+            result->code = static_cast<int>(ExitCode::OK);
+        } catch (const CdpError& e) {
+            std::cerr << "cdp-cli: forward failed: " << e.what() << "\n";
+            result->code = static_cast<int>(ExitCode::CdpMethodError);
+        } catch (const std::exception& e) {
+            std::cerr << "cdp-cli: forward failed: " << e.what() << "\n";
+            result->code = static_cast<int>(ExitCode::IOError);
+        }
+        result->ran = true;
+    });
 }
 
 } // namespace cdpcli::domains

@@ -32,6 +32,9 @@ public:
     nlohmann::json get_box_model(int node_id) {
         return send("getBoxModel", {{"nodeId", node_id}});
     }
+    nlohmann::json focus(int node_id) {
+        return send("focus", {{"nodeId", node_id}});
+    }
 };
 
 class InputDomain : public BaseDomain {
@@ -45,6 +48,13 @@ public:
             {"x", x}, {"y", y},
             {"button", "left"}, {"clickCount", 1},
         });
+    }
+    // type "char" per-character is sufficient for form typing; use
+    // keyDown/keyUp explicitly if you need to trigger JS keydown listeners.
+    void dispatch_key_event(const std::string& type, const std::string& text) {
+        nlohmann::json params = {{"type", type}};
+        if (!text.empty()) params["text"] = text;
+        send("dispatchKeyEvent", params);
     }
 };
 
